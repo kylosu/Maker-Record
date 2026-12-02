@@ -1,4 +1,5 @@
 using System.Linq;
+using RimWorld;
 using RimWorld.Planet;
 using Verse;
 
@@ -6,7 +7,7 @@ namespace MakerRecord;
 
 /// <summary>Reads and writes maker records, and puts the record comp on every weapon and apparel def at startup.</summary>
 [StaticConstructorOnStartup]
-public static class MakerRecords
+public static partial class MakerRecords
 {
     static MakerRecords()
     {
@@ -31,12 +32,24 @@ public static class MakerRecords
     public static bool ColonyMade(Thing thing) => Get(thing)?.ColonyMade ?? false;
 
     /// <summary>
-    /// Writes the maker's faction, settlement and name to the item's record. Every stamping path calls this; it is the only
-    /// place a record's text is written. Does nothing for an item without the record comp.
+    /// Writes the maker's faction, settlement and name to the item's record, after the registered overrides have had their say.
+    /// Every stamping path calls this (or the overload with the faction); it is the only place a record's text is written.
+    /// Does nothing for an item without the record comp.
     /// </summary>
-    public static void Stamp(Thing thing, string factionName, string settlementName, string makerName)
+    public static void Stamp(Thing thing, string factionName, string settlementName, string makerName) =>
+        Stamp(thing, null, null, factionName, settlementName, makerName);
+
+    /// <summary>
+    /// As <see cref="Stamp(Thing, string, string, string)"/>, also telling the overrides which faction the item is credited to
+    /// and which pawn crafted it, where the caller knows them (either may be null).
+    /// </summary>
+    public static void Stamp(Thing thing, Faction faction, Pawn crafter, string factionName, string settlementName, string makerName)
     {
-        Get(thing)?.SetText(factionName, settlementName, makerName);
+        var record = Get(thing);
+        if (record == null) return;
+        var stamp = new MakerStamp(thing, faction, crafter, factionName, settlementName, makerName);
+        ApplyOverrides(stamp);
+        record.SetText(stamp.FactionName, stamp.SettlementName, stamp.MakerName);
     }
 
     // A colonist (or any bill worker) finished crafting the item.
@@ -46,7 +59,7 @@ public static class MakerRecords
         if (record == null || worker == null) return;
         // Before the text, and apart from it, so whatever Stamp credits cannot change whether the colony made the item.
         record.SetColonyMade(worker.Faction != null && worker.Faction.IsPlayer);
-        Stamp(thing, worker.Faction?.Name, SettlementName(worker.MapHeld), worker.Name?.ToStringFull ?? worker.LabelShort);
+        Stamp(thing, worker.Faction, worker, worker.Faction?.Name,SettlementName(worker.MapHeld), worker.Name?.ToStringFull ?? worker.LabelShort);
     }
 
     /// <summary>

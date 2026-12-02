@@ -1,6 +1,6 @@
 # 03: Maker hook and colony-made check
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Blocked by:** 01
 
@@ -12,6 +12,6 @@
 
 ## Acceptance criteria
 
-- [ ] A dependent mod can override the faction, settlement and maker name at stamping time; a harness case with a test override shows the overridden maker.
-- [ ] "Did the colony make this?" returns true for colony crafts and false for looted, bought and generated gear (harness case).
-- [ ] The API is documented in the README for dependent mods.
+- [x] A dependent mod can override the faction, settlement and maker name at stamping time; a harness case with a test override shows the overridden maker.
+- [x] "Did the colony make this?" returns true for colony crafts and false for looted, bought and generated gear (harness case).
+- [x] The API is documented in the README for dependent mods.
