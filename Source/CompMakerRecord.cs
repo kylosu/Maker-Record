@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 
 namespace MakerRecord;
@@ -37,6 +38,14 @@ public class CompMakerRecord : ThingComp
     {
         base.Notify_RecipeProduced(worker);
         MakerRecords.StampCrafted(parent, worker);
+    }
+
+    // Stock a settlement, caravan or visiting trader was generated with. Orbital ships pass no faction and are stamped by a
+    // patch on TradeShip.GenerateThings instead.
+    public override void PostPostGeneratedForTrader(TraderKindDef trader, PlanetTile forTile, Faction forFaction)
+    {
+        base.PostPostGeneratedForTrader(trader, forTile, forFaction);
+        GeneratedMakers.StampStock(parent, forTile, forFaction);
     }
 
     public override void PostExposeData()
