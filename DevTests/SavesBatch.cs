@@ -22,7 +22,7 @@ public sealed class SavesBatch : Batch
     public override IReadOnlyList<PlannedCase> Plan => new[]
     {
         new PlannedCase(Before, Levels.Mechanical, "a colonist crafts a club and tribalwear, then is discarded; both still name the colonist before the save"),
-        new PlannedCase(Reload, Levels.Mechanical, "after save and load the club and tribalwear show the same maker, settlement and faction and are still colony-made; a revolver made in code still shows maker unknown"),
+        new PlannedCase(Reload, Levels.Mechanical, "after save and load the club and tribalwear show the same maker, settlement and faction and are still colony-made; a revolver made in code, and one saved with no record comp at all, still show maker unknown"),
     };
 
     public override IEnumerable<Wait> Segment(int index, BatchContext ctx)
@@ -43,6 +43,11 @@ public sealed class SavesBatch : Batch
             GenSpawn.Spawn(club, new IntVec3(area.minX + 6, 0, area.minZ + 10), map);
             GenSpawn.Spawn(tribal, new IntVec3(area.minX + 8, 0, area.minZ + 10), map);
             GenSpawn.Spawn(revolver, new IntVec3(area.minX + 12, 0, area.minZ + 10), map);
+            // An item saved before the mod existed has no record comp at all, so nothing is written for it.
+            var legacy = ThingMaker.MakeThing(Kit.Def("Gun_Revolver"));
+            legacy.AllComps.RemoveAll(x => x is CompMakerRecord);
+            GenSpawn.Spawn(legacy, new IntVec3(area.minX + 14, 0, area.minZ + 10), map);
+            c.Step(MakerRecords.Get(legacy) == null, "the legacy revolver has no maker record comp before the save");
             // The record must not depend on the pawn: the crafter is discarded before the save.
             int crafterId = crafter.thingIDNumber;
             crafter.DeSpawn();
@@ -56,6 +61,7 @@ public sealed class SavesBatch : Batch
             ctx.Remember("club", club.thingIDNumber.ToString());
             ctx.Remember("tribal", tribal.thingIDNumber.ToString());
             ctx.Remember("revolver", revolver.thingIDNumber.ToString());
+            ctx.Remember("legacy", legacy.thingIDNumber.ToString());
             yield return Wait.Reload();
             yield break;
         }
@@ -67,8 +73,9 @@ public sealed class SavesBatch : Batch
             var club = ById(map, ctx.Recall("club"));
             var tribal = ById(map, ctx.Recall("tribal"));
             var revolver = ById(map, ctx.Recall("revolver"));
+            var legacy = ById(map, ctx.Recall("legacy"));
             if (!Kit.Require(ctx, Reload, (club != null, "the club is on the loaded map"), (tribal != null, "the tribalwear is on the loaded map"),
-                    (revolver != null, "the revolver is on the loaded map")))
+                    (revolver != null, "the revolver is on the loaded map"), (legacy != null, "the legacy revolver is on the loaded map")))
                 yield break;
             bool crafterGone = !Find.WorldPawns.AllPawnsAliveOrDead.Any(p => p.thingIDNumber.ToString() == ctx.Recall("crafter"))
                 && !map.mapPawns.AllPawns.Any(p => p.thingIDNumber.ToString() == ctx.Recall("crafter"));
@@ -86,6 +93,11 @@ public sealed class SavesBatch : Batch
             c.Observe("revolver", Describe(revolverCard));
             c.Step(Line(revolverCard, Maker) == MakerUnknown && !revolverCard.ContainsKey(MadeBy), "the loaded revolver still shows maker unknown");
             c.Step(!MakerRecords.ColonyMade(revolver), "and is not colony-made");
+            var legacyCard = Card(legacy);
+            c.Observe("legacy", Describe(legacyCard));
+            c.Step(MakerRecords.Get(legacy) != null, "the loaded legacy revolver, saved without a record comp, has one now");
+            c.Step(Line(legacyCard, Maker) == MakerUnknown && !legacyCard.ContainsKey(MadeBy), "and shows maker unknown");
+            c.Step(!MakerRecords.ColonyMade(legacy), "and is not colony-made");
             c.Conclude();
         }
     }

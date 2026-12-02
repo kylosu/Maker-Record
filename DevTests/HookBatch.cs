@@ -27,7 +27,7 @@ public sealed class HookBatch : Batch
         new PlannedCase(Made, Levels.Mechanical, "the colony-made check is true for a colonist's crafted club and tribalwear"),
         new PlannedCase(Generated, Levels.Mechanical, "false for the weapon and apparel a generated non-colony pawn wears"),
         new PlannedCase(Looted, Levels.Mechanical, "false for gear taken off a non-colony pawn and carried by a colonist"),
-        new PlannedCase(Bought, Levels.Mechanical, "false for weapons and apparel in a trader's generated stock"),
+        new PlannedCase(Bought, Levels.Mechanical, "false for weapons and apparel from a trader's generated stock after the colony buys them and they arrive on its map"),
         new PlannedCase(Independent, Levels.Mechanical, "a colony craft stays colony-made when an override blanks every name, and foreign gear stays not-colony-made when an override credits the colony"),
     };
 
@@ -164,7 +164,15 @@ public sealed class HookBatch : Batch
             var items = stock.Where(t => MakerRecords.Get(t) != null).ToList();
             c.Observe("stock", stock.Count.ToString()).Observe("makeable", items.Count.ToString());
             c.Step(items.Count > 0, "the combat trader's stock includes weapons or apparel");
-            c.Step(items.All(t => !MakerRecords.ColonyMade(t)), "none of the stock is colony-made");
+            // Buy it the way vanilla does: PreTraded hands the item to the colony, then it arrives on the map.
+            var seller = Find.WorldObjects.Settlements.First(s => s.Faction == hostile);
+            foreach (var t in items)
+            {
+                t.PreTraded(TradeAction.PlayerBuys, crafter, seller);
+                GenPlace.TryPlaceThing(t, new IntVec3(area.minX + 16, 0, area.minZ + 10), map, ThingPlaceMode.Near);
+            }
+            c.Step(items.All(t => t.Spawned && t.Faction == Faction.OfPlayer), "every weapon and piece of apparel bought is on the colony's map and owned by the colony");
+            c.Step(items.All(t => !MakerRecords.ColonyMade(t)), "none of the bought items is colony-made");
             c.Conclude();
         }
 
