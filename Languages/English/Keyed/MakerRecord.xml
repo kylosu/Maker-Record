@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <!-- Info card lines of a weapon or piece of apparel. -->
+  <MakerRecord_MadeBy>Made by</MakerRecord_MadeBy>
+  <MakerRecord_MadeByDesc>The pawn who made this item.</MakerRecord_MadeByDesc>
+  <MakerRecord_MadeIn>Made in</MakerRecord_MadeIn>
+  <MakerRecord_MadeInDesc>The settlement where this item was made.</MakerRecord_MadeInDesc>
+  <MakerRecord_MakerFaction>Maker's faction</MakerRecord_MakerFaction>
+  <MakerRecord_MakerFactionDesc>The faction of the pawn who made this item.</MakerRecord_MakerFactionDesc>
+  <MakerRecord_Unknown>unknown</MakerRecord_Unknown>
+  <!-- Shown for items made before Maker Record was added, or by a source it does not record. -->
+  <MakerRecord_Maker>Maker</MakerRecord_Maker>
+  <MakerRecord_MakerUnknown>maker unknown</MakerRecord_MakerUnknown>
+  <MakerRecord_MakerUnknownDesc>Nobody recorded who made this item.</MakerRecord_MakerUnknownDesc>
+</LanguageData>
