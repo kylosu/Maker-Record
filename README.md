@@ -2,6 +2,10 @@
 
 Maker Record remembers who made each weapon and piece of apparel. When a colonist crafts one, the item keeps the maker's name, the settlement where it was made and the maker's faction. The item's info card shows all three. Items without a record, such as ones made before the mod was added, show "maker unknown".
 
+Gear the game generates is credited too. Weapons and apparel on generated pawns, and items in trader stock, get the faction that made them, one of its settlements and a made-up maker name. Trader stock above the trader's tech level goes to a faction at the lowest tech level that could have built it.
+
+Some items stay "maker unknown" on purpose, because there is no faction or settlement to credit. These are the gear of pawns with no faction, the starting gear of the player's colonists, stock from a ground trader with no faction, and items above every faction's tech level. Orbital trade ships with no faction credit a faction that could have built each item.
+
 On its own the mod only adds those lines to the info card. It is a library for other mods, such as Maker's Mark.
 
 ## Installation
@@ -34,7 +38,7 @@ if (record != null && record.HasRecord)
     Log.Message($"{record.MakerName}, {record.SettlementName}, {record.FactionName}");
 ```
 
-The record holds text, so it stays valid after the pawn or faction is gone. Any of the three values can be null.
+The record holds text, so it stays valid after the pawn or faction is gone. Any of the three values can be null. `HasRecord` is false for the items listed above that stay "maker unknown".
 
 ### Did the colony make it?
 
