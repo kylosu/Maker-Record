@@ -1,0 +1,204 @@
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using RimWorld;
+using RimWorld.Planet;
+using RimWorldDevTests;
+using Verse;
+using static MakerRecord.DevTests.Fixtures;
+
+namespace MakerRecord.DevTests;
+
+// Ticket 02: weapons and apparel generated on world pawns, and trader stock, carry the maker the generating faction implies.
+public sealed class GeneratedBatch : Batch
+{
+    private const string P = "makerrecord.generated.";
+    private const string Canary = P + "canary", Raid = P + "raid-gear", Stock = P + "trader-stock", Above = P + "above-tech",
+        Orbital = P + "orbital-stock", Orbital0 = P + "orbital-no-faction", Perf = "perf.raid-60-pawns";
+
+    // Measured on the dev machine before this was set (see the ticket): a 60-pawn raid is about 0.2 s to generate and stamping
+    // adds a few ms, so the budget is 25 ms, an order of magnitude above the measurement and still under a tenth of the
+    // generation itself. Stamping the gear of one raid must never be the part of a raid arriving that a player notices.
+    private const double PerfBudgetMs = 25;
+
+    public override string Id => "makerrecord-generated";
+    public override int SegmentCount => 1;
+    public override int MapSize => 100;
+
+    public override IReadOnlyList<PlannedCase> Plan => new[]
+    {
+        new PlannedCase(Canary, Levels.Mechanical, "the test world has a hostile humanlike faction and a trading faction, each with settlements, and a faction below Industrial"),
+        new PlannedCase(Raid, Levels.Mechanical, "every weapon and piece of apparel on a generated raid group shows the raiding faction, a settlement of it and a maker name, and none is colony-made"),
+        new PlannedCase(Stock, Levels.Mechanical, "settlement trader stock shows a maker; stock not above the faction's tech level is credited to that faction and the trader's own settlement"),
+        new PlannedCase(Above, Levels.Mechanical, "stock above a tribal faction's tech level is credited to a faction that could build it, stock at its level to the tribe"),
+        new PlannedCase(Orbital, Levels.Mechanical, "an orbital trade ship's weapons and apparel show a maker"),
+        new PlannedCase(Orbital0, Levels.Mechanical, "a trade ship with no faction credits only a faction that could build the item, or shows maker unknown"),
+        new PlannedCase(Perf, Levels.Mechanical, $"generating a raid of 60 pawns with stamping on adds under {PerfBudgetMs} ms"),
+    };
+
+    private static List<Thing> GearOf(Pawn pawn)
+    {
+        var items = new List<Thing>();
+        if (pawn.equipment != null) items.AddRange(pawn.equipment.AllEquipmentListForReading);
+        if (pawn.apparel != null) items.AddRange(pawn.apparel.WornApparel);
+        if (pawn.inventory != null) items.AddRange(pawn.inventory.innerContainer.Where(t => t.def.IsWeapon || t.def.IsApparel));
+        return items.Where(t => MakerRecords.Get(t) != null).ToList();
+    }
+
+    private static List<Settlement> SettlementsOf(Faction f) => Find.WorldObjects.Settlements.Where(s => s.Faction == f).ToList();
+
+    private static List<Pawn> RaidGroup(Faction f, Map map, float points) => PawnGroupMakerUtility.GeneratePawns(
+        new PawnGroupMakerParms { groupKind = PawnGroupKindDefOf.Combat, tile = map.Tile, faction = f, points = points, generateFightersOnly = true, inhabitants = false },
+        false).ToList();
+
+    private static void Discard(IEnumerable<Pawn> pawns)
+    {
+        foreach (var p in pawns.ToList()) Find.WorldPawns.PassToWorld(p, PawnDiscardDecideMode.Discard);
+    }
+
+    private static Faction Raider(Map map) => Find.FactionManager.AllFactionsListForReading
+        .Where(f => !f.IsPlayer && !f.Hidden && f.def.humanlikeFaction && f.HostileTo(Faction.OfPlayer) && SettlementsOf(f).Count > 0)
+        .OrderByDescending(f => f.def.techLevel).FirstOrDefault();
+
+    private static Faction Trader() => Find.FactionManager.AllFactionsListForReading
+        .Where(f => !f.IsPlayer && !f.Hidden && f.def.humanlikeFaction && SettlementsOf(f).Count > 0 && !f.def.caravanTraderKinds.NullOrEmpty())
+        .OrderByDescending(f => f.def.techLevel).FirstOrDefault();
+
+    private static Faction Tribe() => Find.FactionManager.AllFactionsListForReading
+        .FirstOrDefault(f => !f.IsPlayer && !f.Hidden && f.def.humanlikeFaction && f.def.techLevel < TechLevel.Industrial && SettlementsOf(f).Count > 0);
+
+    private static Faction FactionNamed(string name) => Find.FactionManager.AllFactionsListForReading.FirstOrDefault(f => f.Name == name);
+
+    private static bool IsWeaponOrApparel(Thing t) => t.def.IsWeapon || t.def.IsApparel;
+
+    public override IEnumerable<Wait> Segment(int index, BatchContext ctx)
+    {
+        Kit.RemoveStartingColonists(ctx);
+        yield return Wait.Ticks(1);
+        var map = ctx.Map;
+        var raider = Raider(map);
+        var trader = Trader();
+        var tribe = Tribe();
+
+        {
+            var c = ctx.Begin(Canary);
+            c.Observe("raider", raider?.Name).Observe("trader", trader?.Name).Observe("tribe", tribe?.Name)
+                .Observe("factions", string.Join(", ", Find.FactionManager.AllFactionsListForReading.Select(f => $"{f.def.defName}({f.def.techLevel},{SettlementsOf(f).Count})")));
+            c.Step(raider != null, "a hostile humanlike faction with settlements exists");
+            c.Step(trader != null, "a trading faction with settlements exists");
+            c.Step(tribe != null, "a faction below Industrial with settlements exists");
+            c.Conclude();
+        }
+        if (raider == null || trader == null) yield break;
+
+        {
+            var c = ctx.Begin(Raid);
+            var group = RaidGroup(raider, map, 2500);
+            var items = group.SelectMany(GearOf).ToList();
+            var names = SettlementsOf(raider).Select(s => s.Name ?? s.Label).ToHashSet();
+            var cards = items.Select(Card).ToList();
+            c.Observe("pawns", group.Count).Observe("items", items.Count).Observe("first", cards.Count > 0 ? Describe(cards[0]) : "none");
+            c.Step(group.Count > 0 && items.Count > 0, $"the raid group of {group.Count} carries {items.Count} weapons and apparel");
+            c.Step(cards.All(k => Line(k, MakerFaction) == raider.Name), $"every item shows {raider.Name} as the maker's faction");
+            c.Step(cards.All(k => Line(k, MadeIn) != null && names.Contains(Line(k, MadeIn))), "every item shows a settlement of that faction");
+            c.Step(cards.All(k => !string.IsNullOrEmpty(Line(k, MadeBy))), "every item shows a maker's name");
+            c.Step(items.All(t => !MakerRecords.ColonyMade(t)), "no item is flagged colony-made");
+            Discard(group);
+            c.Conclude();
+        }
+
+        {
+            var c = ctx.Begin(Stock);
+            var settlement = SettlementsOf(trader).First();
+            var kinds = trader.def.caravanTraderKinds.Concat(trader.def.visitorTraderKinds ?? new List<TraderKindDef>()).Distinct().ToList();
+            var things = new List<Thing>();
+            foreach (var kind in kinds)
+                things.AddRange(ThingSetMakerDefOf.TraderStock.root.Generate(new ThingSetMakerParams { traderDef = kind, tile = settlement.Tile, makingFaction = trader }));
+            var items = things.Where(IsWeaponOrApparel).ToList();
+            var cards = items.Select(Card).ToList();
+            var inTech = items.Where(t => t.def.techLevel <= trader.def.techLevel).ToList();
+            var inTechCards = inTech.Select(Card).ToList();
+            c.Observe("kinds", kinds.Count).Observe("items", items.Count).Observe("atOrBelowTech", inTech.Count)
+                .Observe("first", cards.Count > 0 ? Describe(cards[0]) : "none");
+            c.Step(items.Count > 0, $"the trader's stock holds {items.Count} weapons and apparel");
+            c.Step(cards.All(k => Line(k, MakerFaction) != null || Line(k, Maker) == MakerUnknown), "every item shows a maker or maker unknown");
+            c.Step(inTech.Count > 0 && inTechCards.All(k => Line(k, MakerFaction) == trader.Name), $"stock at or below {trader.def.techLevel} is credited to {trader.Name}");
+            c.Step(inTechCards.All(k => Line(k, MadeIn) == (settlement.Name ?? settlement.Label)), "and to the trader's own settlement");
+            c.Step(items.All(t => !MakerRecords.ColonyMade(t)), "no item is flagged colony-made");
+            foreach (var t in things) t.Destroy();
+            c.Conclude();
+        }
+
+        if (tribe != null)
+        {
+            var c = ctx.Begin(Above);
+            var kind = DefDatabase<TraderKindDef>.AllDefsListForReading.First();
+            var club = ThingMaker.MakeThing(Kit.Def("MeleeWeapon_Club"));
+            var revolver = ThingMaker.MakeThing(Kit.Def("Gun_Revolver"));
+            club.PostGeneratedForTrader(kind, SettlementsOf(tribe).First().Tile, tribe);
+            revolver.PostGeneratedForTrader(kind, SettlementsOf(tribe).First().Tile, tribe);
+            var clubCard = Card(club);
+            var revolverCard = Card(revolver);
+            var credited = FactionNamed(Line(revolverCard, MakerFaction));
+            c.Observe("club", Describe(clubCard)).Observe("revolver", Describe(revolverCard));
+            c.Step(club.def.techLevel <= tribe.def.techLevel, $"the club is not above {tribe.Name}'s tech level");
+            c.Step(Line(clubCard, MakerFaction) == tribe.Name, $"the club is credited to {tribe.Name}");
+            c.Step(revolver.def.techLevel > tribe.def.techLevel, $"the revolver is above {tribe.Name}'s tech level");
+            c.Step(credited != null && credited != tribe && credited.def.techLevel >= revolver.def.techLevel,
+                $"the revolver is credited to {credited?.Name ?? "no faction"}, which could build it");
+            c.Step(!MakerRecords.ColonyMade(club) && !MakerRecords.ColonyMade(revolver), "neither is flagged colony-made");
+            c.Conclude();
+        }
+
+        {
+            var c = ctx.Begin(Orbital);
+            var kind = DefDatabase<TraderKindDef>.AllDefsListForReading.Where(k => k.orbital).First(k => k.defName.Contains("Combat"));
+            var ship = new TradeShip(kind, trader);
+            ship.GenerateThings();
+            var items = ship.Goods.Where(IsWeaponOrApparel).ToList();
+            var cards = items.Select(Card).ToList();
+            c.Observe("kind", kind.defName).Observe("items", items.Count).Observe("first", cards.Count > 0 ? Describe(cards[0]) : "none");
+            c.Step(items.Count > 0, $"the ship holds {items.Count} weapons and apparel");
+            c.Step(cards.All(k => Line(k, MakerFaction) != null), "every item shows a maker's faction");
+            c.Step(items.Where(t => t.def.techLevel <= trader.def.techLevel).Select(Card).All(k => Line(k, MakerFaction) == trader.Name),
+                $"items at or below {trader.def.techLevel} are credited to the ship's faction, {trader.Name}");
+            foreach (var t in ship.Goods.ToList()) t.Destroy();
+            c.Conclude();
+        }
+
+        {
+            var c = ctx.Begin(Orbital0);
+            var kind = DefDatabase<TraderKindDef>.AllDefsListForReading.Where(k => k.orbital).First(k => k.defName.Contains("Combat"));
+            var ship = new TradeShip(kind);
+            ship.GenerateThings();
+            var items = ship.Goods.Where(IsWeaponOrApparel).ToList();
+            var cards = items.Select(Card).ToList();
+            c.Observe("items", items.Count).Observe("first", cards.Count > 0 ? Describe(cards[0]) : "none");
+            c.Step(items.Count > 0, $"the ship holds {items.Count} weapons and apparel");
+            c.Step(items.All(t => MakerRecords.Get(t).HasRecord == (FactionNamed(Line(Card(t), MakerFaction)) != null)),
+                "each item shows either a real faction or maker unknown");
+            c.Step(items.Where(t => MakerRecords.Get(t).HasRecord).All(t => FactionNamed(Line(Card(t), MakerFaction)).def.techLevel >= t.def.techLevel),
+                "every credited faction could build its item");
+            foreach (var t in ship.Goods.ToList()) t.Destroy();
+            c.Conclude();
+        }
+
+        {
+            var c = ctx.Begin(Perf);
+            var original = AccessTools.Method(typeof(PawnGenerator), "GenerateGearFor", new[] { typeof(Pawn), typeof(PawnGenerationRequest) });
+            int pawns = 0;
+            void OneRaid()
+            {
+                var made = new List<Pawn>();
+                while (made.Count < 60) made.AddRange(RaidGroup(raider, map, 2500));
+                pawns = made.Count;
+                Discard(made);
+            }
+            var cost = PerfTiming.PatchCost(original, OneRaid, calls: 1);
+            cost.Report(c, scale: 1, situation: "one raid of 60 or more pawns");
+            c.Observe("pawnsPerRaid", pawns);
+            c.Expect("addedMs", $"< {PerfBudgetMs}");
+            c.Check(cost.AddedMsPerCall < PerfBudgetMs, $"stamping adds {cost.AddedMsPerCall:F2} ms to a raid, over the {PerfBudgetMs} ms budget");
+        }
+    }
+}
