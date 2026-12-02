@@ -23,9 +23,9 @@ public static class GeneratedMakers
         harmony.CreateClassProcessor(typeof(TradeShipPatch)).Patch();
     }
 
-    // The one place generated items are written, so a faction-aware Stamp overload only needs switching here.
+    // The one place generated items are written, the faction-aware overload is called only here.
     private static void Write(Thing item, Faction faction, string settlementName, string makerName) =>
-        MakerRecords.Stamp(item, faction?.Name, settlementName, makerName);
+        MakerRecords.Stamp(item, faction, null, faction?.Name, settlementName, makerName);
 
     /// <summary>Stamps the weapons, apparel and carried weapons and apparel of a pawn that was just given its starting gear.</summary>
     internal static void StampPawnGear(Pawn pawn)
@@ -101,12 +101,17 @@ public static class GeneratedMakers
         return result;
     }
 
-    // A plausible name from the faction's own name maker, not a generated pawn: it is the same cost for every item.
+    // A plausible name from the faction's own name maker, not a generated pawn: it is the same cost for every item. Factions
+    // without a culture or name maker of their own (the base game's outlanders) use the standard human name lists.
     private static string MakerNameFor(Faction faction)
     {
         var gender = Rand.Bool ? Gender.Male : Gender.Female;
-        var rules = faction.ideos?.PrimaryCulture?.GetPawnNameMaker(gender) ?? faction.def.basicMemberKind?.GetNameMaker(gender);
-        return rules == null ? null : NameGenerator.GenerateName(rules, (IEnumerable<string>)null, false, null);
+        var rules = (faction.ideos?.PrimaryCulture ?? faction.def.allowedCultures?.RandomElementWithFallback())?.GetPawnNameMaker(gender)
+            ?? faction.def.basicMemberKind?.GetNameMaker(gender);
+        if (rules != null) return NameGenerator.GenerateName(rules, System.Array.Empty<string>(), false, null);
+        // Most base-game cultures have no name rules and take their pawns' names from the standard name lists.
+        var bank = PawnNameDatabaseShuffled.BankOf(PawnNameCategory.HumanStandard);
+        return bank.GetName(PawnNameSlot.First, gender, false) + " " + bank.GetName(PawnNameSlot.Last, Gender.None, false);
     }
 }
 

@@ -12,6 +12,10 @@
 
 ## Acceptance criteria
 
-- [ ] Raider gear shows the raiding faction and a settlement of that faction.
-- [ ] Trader stock shows a maker; stock above the trader's tech level is credited to a capable faction or shows "maker unknown".
-- [ ] A `perf.*` case times generating a 60-pawn raid with stamping on, at a stated budget.
+- [x] Raider gear shows the raiding faction and a settlement of that faction.
+- [x] Trader stock shows a maker; stock above the trader's tech level is credited to a capable faction or shows "maker unknown".
+- [x] A `perf.*` case times generating a 60-pawn raid with stamping on, at a stated budget.
+
+## Perf budget
+
+`perf.raid-60-pawns` generates raids of 60 or more pawns (71 to 81 in practice) with stamping on. Generation takes about 30 ms; stamping added 1 to 5 ms across runs. Budget: 25 ms added per raid, five times the worst measurement so noise and slower machines pass, and still below the generation cost it rides on.

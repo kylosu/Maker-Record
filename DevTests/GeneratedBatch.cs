@@ -16,9 +16,10 @@ public sealed class GeneratedBatch : Batch
     private const string Canary = P + "canary", Raid = P + "raid-gear", Stock = P + "trader-stock", Above = P + "above-tech",
         Orbital = P + "orbital-stock", Orbital0 = P + "orbital-no-faction", Perf = "perf.raid-60-pawns";
 
-    // Measured on the dev machine before this was set (see the ticket): a 60-pawn raid is about 0.2 s to generate and stamping
-    // adds a few ms, so the budget is 25 ms, an order of magnitude above the measurement and still under a tenth of the
-    // generation itself. Stamping the gear of one raid must never be the part of a raid arriving that a player notices.
+    // Measured on the dev machine before this was set: a raid of 60 or more pawns (71 to 81 generated) takes about 30 ms to
+    // generate and stamping added 1 to 5 ms across runs. The budget is 25 ms: five times the worst measurement, so timing noise
+    // and slower machines pass, and still under the generation cost it rides on. Stamping must never be the part of a raid
+    // arriving that a player notices.
     private const double PerfBudgetMs = 25;
 
     public override string Id => "makerrecord-generated";
@@ -64,8 +65,15 @@ public sealed class GeneratedBatch : Batch
         .Where(f => !f.IsPlayer && !f.Hidden && f.def.humanlikeFaction && SettlementsOf(f).Count > 0 && !f.def.caravanTraderKinds.NullOrEmpty())
         .OrderByDescending(f => f.def.techLevel).FirstOrDefault();
 
-    private static Faction Tribe() => Find.FactionManager.AllFactionsListForReading
-        .FirstOrDefault(f => !f.IsPlayer && !f.Hidden && f.def.humanlikeFaction && f.def.techLevel < TechLevel.Industrial && SettlementsOf(f).Count > 0);
+    // The quickstart world has only Industrial factions, so a tribe is added for the era cases and removed with the batch's world.
+    private static Faction Tribe()
+    {
+        var existing = Find.FactionManager.AllFactionsListForReading.FirstOrDefault(f => !f.IsPlayer && !f.Hidden && f.def.humanlikeFaction && f.def.techLevel < TechLevel.Industrial);
+        if (existing != null) return existing;
+        var tribe = FactionGenerator.NewGeneratedFaction(Find.WorldGrid.Surface, new FactionGeneratorParms(DefDatabase<FactionDef>.GetNamed("TribeRough")));
+        Find.FactionManager.Add(tribe);
+        return tribe;
+    }
 
     private static Faction FactionNamed(string name) => Find.FactionManager.AllFactionsListForReading.FirstOrDefault(f => f.Name == name);
 
@@ -86,7 +94,7 @@ public sealed class GeneratedBatch : Batch
                 .Observe("factions", string.Join(", ", Find.FactionManager.AllFactionsListForReading.Select(f => $"{f.def.defName}({f.def.techLevel},{SettlementsOf(f).Count})")));
             c.Step(raider != null, "a hostile humanlike faction with settlements exists");
             c.Step(trader != null, "a trading faction with settlements exists");
-            c.Step(tribe != null, "a faction below Industrial with settlements exists");
+            c.Step(tribe != null && tribe.def.techLevel < TechLevel.Industrial, "a faction below Industrial exists");
             c.Conclude();
         }
         if (raider == null || trader == null) yield break;
@@ -101,7 +109,7 @@ public sealed class GeneratedBatch : Batch
             c.Step(group.Count > 0 && items.Count > 0, $"the raid group of {group.Count} carries {items.Count} weapons and apparel");
             c.Step(cards.All(k => Line(k, MakerFaction) == raider.Name), $"every item shows {raider.Name} as the maker's faction");
             c.Step(cards.All(k => Line(k, MadeIn) != null && names.Contains(Line(k, MadeIn))), "every item shows a settlement of that faction");
-            c.Step(cards.All(k => !string.IsNullOrEmpty(Line(k, MadeBy))), "every item shows a maker's name");
+            c.Step(cards.All(k => !string.IsNullOrEmpty(Line(k, MadeBy)) && Line(k, MadeBy) != "unknown"), "every item shows a maker's name");
             c.Step(items.All(t => !MakerRecords.ColonyMade(t)), "no item is flagged colony-made");
             Discard(group);
             c.Conclude();
@@ -121,6 +129,7 @@ public sealed class GeneratedBatch : Batch
             c.Observe("kinds", kinds.Count).Observe("items", items.Count).Observe("atOrBelowTech", inTech.Count)
                 .Observe("first", cards.Count > 0 ? Describe(cards[0]) : "none");
             c.Step(items.Count > 0, $"the trader's stock holds {items.Count} weapons and apparel");
+            c.Step(cards.Where(k => Line(k, MakerFaction) != null).All(k => Line(k, MadeBy) != "unknown"), "every credited item shows a maker's name");
             c.Step(cards.All(k => Line(k, MakerFaction) != null || Line(k, Maker) == MakerUnknown), "every item shows a maker or maker unknown");
             c.Step(inTech.Count > 0 && inTechCards.All(k => Line(k, MakerFaction) == trader.Name), $"stock at or below {trader.def.techLevel} is credited to {trader.Name}");
             c.Step(inTechCards.All(k => Line(k, MadeIn) == (settlement.Name ?? settlement.Label)), "and to the trader's own settlement");
@@ -133,10 +142,10 @@ public sealed class GeneratedBatch : Batch
         {
             var c = ctx.Begin(Above);
             var kind = DefDatabase<TraderKindDef>.AllDefsListForReading.First();
-            var club = ThingMaker.MakeThing(Kit.Def("MeleeWeapon_Club"));
+            var club = ThingMaker.MakeThing(Kit.Def("MeleeWeapon_Club"), ThingDefOf.WoodLog);
             var revolver = ThingMaker.MakeThing(Kit.Def("Gun_Revolver"));
-            club.PostGeneratedForTrader(kind, SettlementsOf(tribe).First().Tile, tribe);
-            revolver.PostGeneratedForTrader(kind, SettlementsOf(tribe).First().Tile, tribe);
+            club.PostGeneratedForTrader(kind, map.Tile, tribe);
+            revolver.PostGeneratedForTrader(kind, map.Tile, tribe);
             var clubCard = Card(club);
             var revolverCard = Card(revolver);
             var credited = FactionNamed(Line(revolverCard, MakerFaction));
@@ -146,7 +155,13 @@ public sealed class GeneratedBatch : Batch
             c.Step(revolver.def.techLevel > tribe.def.techLevel, $"the revolver is above {tribe.Name}'s tech level");
             c.Step(credited != null && credited != tribe && credited.def.techLevel >= revolver.def.techLevel,
                 $"the revolver is credited to {credited?.Name ?? "no faction"}, which could build it");
-            c.Step(!MakerRecords.ColonyMade(club) && !MakerRecords.ColonyMade(revolver), "neither is flagged colony-made");
+            var rifle = ThingMaker.MakeThing(Kit.Def("Gun_ChargeRifle"));
+            rifle.PostGeneratedForTrader(kind, map.Tile, tribe);
+            bool anyCanBuild = Find.FactionManager.AllFactionsListForReading.Any(f => !f.IsPlayer && !f.Hidden && f.def.humanlikeFaction && f.def.techLevel >= rifle.def.techLevel);
+            var rifleFaction = FactionNamed(Line(Card(rifle), MakerFaction));
+            c.Step(anyCanBuild ? rifleFaction != null && rifleFaction.def.techLevel >= rifle.def.techLevel : Line(Card(rifle), Maker) == MakerUnknown,
+                $"the charge rifle ({rifle.def.techLevel}) is credited to {rifleFaction?.Name ?? "no one"}, a faction that could build it, or shows maker unknown when none could");
+            c.Step(!MakerRecords.ColonyMade(club) && !MakerRecords.ColonyMade(revolver) && !MakerRecords.ColonyMade(rifle), "none is flagged colony-made");
             c.Conclude();
         }
 
@@ -154,6 +169,7 @@ public sealed class GeneratedBatch : Batch
             var c = ctx.Begin(Orbital);
             var kind = DefDatabase<TraderKindDef>.AllDefsListForReading.Where(k => k.orbital).First(k => k.defName.Contains("Combat"));
             var ship = new TradeShip(kind, trader);
+            map.passingShipManager.AddShip(ship);
             ship.GenerateThings();
             var items = ship.Goods.Where(IsWeaponOrApparel).ToList();
             var cards = items.Select(Card).ToList();
@@ -163,6 +179,7 @@ public sealed class GeneratedBatch : Batch
             c.Step(items.Where(t => t.def.techLevel <= trader.def.techLevel).Select(Card).All(k => Line(k, MakerFaction) == trader.Name),
                 $"items at or below {trader.def.techLevel} are credited to the ship's faction, {trader.Name}");
             foreach (var t in ship.Goods.ToList()) t.Destroy();
+            map.passingShipManager.RemoveShip(ship);
             c.Conclude();
         }
 
@@ -170,6 +187,7 @@ public sealed class GeneratedBatch : Batch
             var c = ctx.Begin(Orbital0);
             var kind = DefDatabase<TraderKindDef>.AllDefsListForReading.Where(k => k.orbital).First(k => k.defName.Contains("Combat"));
             var ship = new TradeShip(kind);
+            map.passingShipManager.AddShip(ship);
             ship.GenerateThings();
             var items = ship.Goods.Where(IsWeaponOrApparel).ToList();
             var cards = items.Select(Card).ToList();
@@ -180,6 +198,7 @@ public sealed class GeneratedBatch : Batch
             c.Step(items.Where(t => MakerRecords.Get(t).HasRecord).All(t => FactionNamed(Line(Card(t), MakerFaction)).def.techLevel >= t.def.techLevel),
                 "every credited faction could build its item");
             foreach (var t in ship.Goods.ToList()) t.Destroy();
+            map.passingShipManager.RemoveShip(ship);
             c.Conclude();
         }
 
