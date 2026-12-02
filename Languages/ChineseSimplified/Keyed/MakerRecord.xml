@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+	<MakerRecord_MadeBy>制作者</MakerRecord_MadeBy>
+	<MakerRecord_MadeByDesc>制作这件物品的人物。</MakerRecord_MadeByDesc>
+	<MakerRecord_MadeIn>制作地</MakerRecord_MadeIn>
+	<MakerRecord_MadeInDesc>制作这件物品的定居点。</MakerRecord_MadeInDesc>
+	<MakerRecord_MakerFaction>制作者派系</MakerRecord_MakerFaction>
+	<MakerRecord_MakerFactionDesc>制作这件物品的人物所属的派系。</MakerRecord_MakerFactionDesc>
+	<MakerRecord_Unknown>未知</MakerRecord_Unknown>
+	<MakerRecord_Maker>制作者</MakerRecord_Maker>
+	<MakerRecord_MakerUnknown>制作者未知</MakerRecord_MakerUnknown>
+	<MakerRecord_MakerUnknownDesc>没有人记录这件物品的制作者。</MakerRecord_MakerUnknownDesc>
+</LanguageData>

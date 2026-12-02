@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+	<MakerRecord_MadeBy>Изготовитель</MakerRecord_MadeBy>
+	<MakerRecord_MadeByDesc>Тот, кто изготовил этот предмет.</MakerRecord_MadeByDesc>
+	<MakerRecord_MadeIn>Место изготовления</MakerRecord_MadeIn>
+	<MakerRecord_MadeInDesc>Поселение, в котором изготовлен этот предмет.</MakerRecord_MadeInDesc>
+	<MakerRecord_MakerFaction>Фракция изготовителя</MakerRecord_MakerFaction>
+	<MakerRecord_MakerFactionDesc>Фракция того, кто изготовил этот предмет.</MakerRecord_MakerFactionDesc>
+	<MakerRecord_Unknown>неизвестно</MakerRecord_Unknown>
+	<MakerRecord_Maker>Изготовитель</MakerRecord_Maker>
+	<MakerRecord_MakerUnknown>изготовитель неизвестен</MakerRecord_MakerUnknown>
+	<MakerRecord_MakerUnknownDesc>Никто не записал, кто изготовил этот предмет.</MakerRecord_MakerUnknownDesc>
+</LanguageData>

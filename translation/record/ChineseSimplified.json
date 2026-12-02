@@ -1,0 +1,12 @@
+{
+ "Keyed:MakerRecord_MadeBy": "Made by",
+ "Keyed:MakerRecord_MadeByDesc": "The pawn who made this item.",
+ "Keyed:MakerRecord_MadeIn": "Made in",
+ "Keyed:MakerRecord_MadeInDesc": "The settlement where this item was made.",
+ "Keyed:MakerRecord_Maker": "Maker",
+ "Keyed:MakerRecord_MakerFaction": "Maker's faction",
+ "Keyed:MakerRecord_MakerFactionDesc": "The faction of the pawn who made this item.",
+ "Keyed:MakerRecord_MakerUnknown": "maker unknown",
+ "Keyed:MakerRecord_MakerUnknownDesc": "Nobody recorded who made this item.",
+ "Keyed:MakerRecord_Unknown": "unknown"
+}
