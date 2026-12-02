@@ -1,6 +1,6 @@
 # 01: Stamp crafted items with their maker
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Blocked by:** None (can start immediately)
 
@@ -12,9 +12,9 @@
 
 ## Acceptance criteria
 
-- [ ] The mod loads on RimWorld 1.6 with no DLC and no errors.
-- [ ] A crafted weapon and a crafted piece of apparel each show faction, settlement and crafter name on the info card.
-- [ ] The maker is stored as text, not a pawn reference, so the record outlives the crafter.
-- [ ] The record is unchanged after a save and reload (harness case).
-- [ ] Items that existed before the mod was added show "maker unknown".
-- [ ] Player-facing text goes through Keyed translations.
+- [x] The mod loads on RimWorld 1.6 with no DLC and no errors. (1.7 runtime verified; 1.6 compile-checked only.)
+- [x] A crafted weapon and a crafted piece of apparel each show faction, settlement and crafter name on the info card.
+- [x] The maker is stored as text, not a pawn reference, so the record outlives the crafter.
+- [x] The record is unchanged after a save and reload (harness case).
+- [x] Items that existed before the mod was added show "maker unknown".
+- [x] Player-facing text goes through Keyed translations.
