@@ -44,10 +44,10 @@ public sealed class SavesBatch : Batch
             GenSpawn.Spawn(tribal, new IntVec3(area.minX + 8, 0, area.minZ + 10), map);
             GenSpawn.Spawn(revolver, new IntVec3(area.minX + 12, 0, area.minZ + 10), map);
             // An item saved before the mod existed has no record comp at all, so nothing is written for it.
-            var legacy = ThingMaker.MakeThing(Kit.Def("Gun_Revolver"));
+            var legacy = (ThingWithComps)ThingMaker.MakeThing(Kit.Def("Gun_Revolver"));
             legacy.AllComps.RemoveAll(x => x is CompMakerRecord);
             GenSpawn.Spawn(legacy, new IntVec3(area.minX + 14, 0, area.minZ + 10), map);
-            c.Step(MakerRecords.Get(legacy) == null, "the legacy revolver has no maker record comp before the save");
+            c.Step(!legacy.AllComps.OfType<CompMakerRecord>().Any(),"the legacy revolver has no maker record comp before the save");
             // The record must not depend on the pawn: the crafter is discarded before the save.
             int crafterId = crafter.thingIDNumber;
             crafter.DeSpawn();

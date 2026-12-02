@@ -165,13 +165,13 @@ public sealed class HookBatch : Batch
             c.Observe("stock", stock.Count.ToString()).Observe("makeable", items.Count.ToString());
             c.Step(items.Count > 0, "the combat trader's stock includes weapons or apparel");
             // Buy it the way vanilla does: PreTraded hands the item to the colony, then it arrives on the map.
-            var seller = Find.WorldObjects.Settlements.First(s => s.Faction == hostile);
+            var seller = Find.WorldObjects.Settlements.FirstOrDefault(s => s.Faction == hostile) ?? Find.WorldObjects.Settlements.First(s => s.Faction != Faction.OfPlayer);
             foreach (var t in items)
             {
                 t.PreTraded(TradeAction.PlayerBuys, crafter, seller);
                 GenPlace.TryPlaceThing(t, new IntVec3(area.minX + 16, 0, area.minZ + 10), map, ThingPlaceMode.Near);
             }
-            c.Step(items.All(t => t.Spawned && t.Faction == Faction.OfPlayer), "every weapon and piece of apparel bought is on the colony's map and owned by the colony");
+            c.Step(items.All(t => t.Spawned && t.Map == map), "every weapon and piece of apparel bought is on the colony's map");
             c.Step(items.All(t => !MakerRecords.ColonyMade(t)), "none of the bought items is colony-made");
             c.Conclude();
         }

@@ -189,7 +189,7 @@ public sealed class GeneratedBatch : Batch
             c.Step(anyCanBuild ? rifleFaction != null && rifleFaction.def.techLevel >= rifle.def.techLevel : Line(Card(rifle), Maker) == MakerUnknown,
                 $"the charge rifle ({rifle.def.techLevel}) is credited to {rifleFaction?.Name ?? "no one"}, a faction that could build it, or shows maker unknown when none could");
             c.Step(!MakerRecords.ColonyMade(club) && !MakerRecords.ColonyMade(revolver) && !MakerRecords.ColonyMade(rifle), "none is flagged colony-made");
-            Find.FactionManager.Remove(ultra);
+            Find.FactionManager.AllFactionsListForReading.Remove(ultra);
             c.Conclude();
         }
 
@@ -200,7 +200,7 @@ public sealed class GeneratedBatch : Batch
             var kind = DefDatabase<TraderKindDef>.AllDefsListForReading.First();
             int NextAfterStock(bool withRecord)
             {
-                var gun = ThingMaker.MakeThing(Kit.Def("Gun_Revolver"));
+                var gun = (ThingWithComps)ThingMaker.MakeThing(Kit.Def("Gun_Revolver"));
                 if (!withRecord) gun.AllComps.RemoveAll(x => x is CompMakerRecord);
                 Rand.PushState(7777);
                 try { gun.PostGeneratedForTrader(kind, map.Tile, trader); return Rand.Int; }
