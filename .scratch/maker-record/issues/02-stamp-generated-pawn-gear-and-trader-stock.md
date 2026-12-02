@@ -1,6 +1,6 @@
 # 02: Stamp generated pawn gear and trader stock
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Blocked by:** 01
 
