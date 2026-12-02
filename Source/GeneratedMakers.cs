@@ -23,10 +23,6 @@ public static class GeneratedMakers
         harmony.CreateClassProcessor(typeof(TradeShipPatch)).Patch();
     }
 
-    // The one place generated items are written, the faction-aware overload is called only here.
-    private static void Write(Thing item, Faction faction, string settlementName, string makerName) =>
-        MakerRecords.Stamp(item, faction, null, faction?.Name, settlementName, makerName);
-
     /// <summary>Stamps the weapons, apparel and carried weapons and apparel of a pawn that was just given its starting gear.</summary>
     internal static void StampPawnGear(Pawn pawn)
     {
@@ -51,7 +47,7 @@ public static class GeneratedMakers
     internal static void StampStock(Thing item, PlanetTile tile, Faction stockFaction)
     {
         if (stockFaction == null || stockFaction.IsPlayer) return;
-        var maker = CreditedFaction(item.def, stockFaction);
+        var maker = CreditedFaction(item, stockFaction);
         if (maker == null) return; // no faction could have built it: the record stays empty, "maker unknown"
         // A settlement trader's stock is made in the trader's own settlement.
         var home = Find.WorldObjects.SettlementAt(tile);
@@ -66,7 +62,7 @@ public static class GeneratedMakers
         {
             var record = MakerRecords.Get(item);
             if (record == null || record.HasRecord) continue;
-            var maker = CreditedFaction(item.def, ship.Faction);
+            var maker = CreditedFaction(item, ship.Faction);
             if (maker == null) continue;
             StampFrom(item, maker, SettlementsOf(maker));
         }
@@ -74,30 +70,66 @@ public static class GeneratedMakers
 
     /// <summary>
     /// The faction credited with an item of a trader's stock: the trader's faction, unless the item is above its tech level,
-    /// then a random non-player faction whose tech level reaches the item's. Null when none does.
+    /// then a faction at the lowest tech level that reaches the item's (random among ties). Null when none does.
     /// </summary>
-    public static Faction CreditedFaction(ThingDef def, Faction trader)
+    internal static Faction CreditedFaction(Thing item, Faction trader)
     {
+        var def = item.def;
         if (trader != null && !trader.IsPlayer && (def.techLevel == TechLevel.Undefined || def.techLevel <= trader.def.techLevel)) return trader;
         var capable = new List<Faction>();
+        var lowest = TechLevel.Archotech;
         foreach (var f in Find.FactionManager.AllFactionsListForReading)
-            if (!f.IsPlayer && !f.Hidden && f.def.humanlikeFaction && f.def.techLevel >= def.techLevel) capable.Add(f);
-        return capable.Count == 0 ? null : capable.RandomElement();
+        {
+            if (f.IsPlayer || f.Hidden || !f.def.humanlikeFaction || f.def.techLevel < def.techLevel) continue;
+            if (f.def.techLevel < lowest) { lowest = f.def.techLevel; capable.Clear(); }
+            if (f.def.techLevel == lowest) capable.Add(f);
+        }
+        if (capable.Count == 0) return null;
+        if (capable.Count == 1) return capable[0];
+        return WithSeed(item, trader, () => capable.RandomElement());
     }
 
     private static void StampFrom(Thing item, Faction faction, List<Settlement> settlements)
     {
         if (MakerRecords.Get(item) == null) return;
-        var settlement = settlements.Count == 0 ? null : settlements.RandomElement();
-        Write(item, faction, settlement == null ? null : (settlement.HasName ? settlement.Name : settlement.Label), MakerNameFor(faction));
+        // These choices draw random numbers; a private state keeps them off the seeded state of the generation that called us.
+        string settlementName = null, makerName = null;
+        WithSeed(item, faction, () =>
+        {
+            settlementName = settlements.Count == 0 ? null : MakerRecords.PlaceName(settlements.RandomElement());
+            makerName = MakerNameFor(faction);
+            return faction;
+        });
+        MakerRecords.Stamp(item, faction, null, faction?.Name, settlementName, makerName);
     }
+
+    // Seeded from the item and faction, so a stamp is repeatable and the caller's random state is left as it was.
+    private static T WithSeed<T>(Thing item, Faction faction, System.Func<T> body)
+    {
+        Rand.PushState(Gen.HashCombineInt(item.thingIDNumber, faction?.loadID ?? 0));
+        try { return body(); }
+        finally { Rand.PopState(); }
+    }
+
+    // One list per faction per tick: a raid or a stock batch stamps many items of the same faction.
+    private static readonly Dictionary<Faction, List<Settlement>> settlementCache = new Dictionary<Faction, List<Settlement>>();
+    private static World cachedWorld;
+    private static int cachedTick = -1, cachedCount = -1;
 
     private static List<Settlement> SettlementsOf(Faction faction)
     {
         var all = Find.WorldObjects.Settlements;
+        int tick = Find.TickManager.TicksGame;
+        if (cachedWorld != Find.World || cachedTick != tick || cachedCount != all.Count)
+        {
+            settlementCache.Clear();
+            cachedWorld = Find.World; cachedTick = tick; cachedCount = all.Count;
+        }
+        if (settlementCache.TryGetValue(faction, out var cached)) return cached;
         var result = new List<Settlement>();
         for (int i = 0; i < all.Count; i++)
             if (all[i].Faction == faction) result.Add(all[i]);
+        settlementCache[faction] = result;
         return result;
     }
 
