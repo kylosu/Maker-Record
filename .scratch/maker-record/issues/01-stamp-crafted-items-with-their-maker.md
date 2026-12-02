@@ -12,7 +12,7 @@
 
 ## Acceptance criteria
 
-- [x] The mod loads on RimWorld 1.6 with no DLC and no errors. (1.7 runtime verified; 1.6 compile-checked only.)
+- [ ] The mod loads on RimWorld 1.6 with no DLC and no errors. (Pending: 1.7 runtime verified, 1.6 compile-checked only; this machine has no 1.6 install.)
 - [x] A crafted weapon and a crafted piece of apparel each show faction, settlement and crafter name on the info card.
 - [x] The maker is stored as text, not a pawn reference, so the record outlives the crafter.
 - [x] The record is unchanged after a save and reload (harness case).
