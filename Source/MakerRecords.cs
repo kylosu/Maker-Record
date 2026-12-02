@@ -59,7 +59,7 @@ public static partial class MakerRecords
         if (record == null || worker == null) return;
         // Before the text, and apart from it, so whatever Stamp credits cannot change whether the colony made the item.
         record.SetColonyMade(worker.Faction != null && worker.Faction.IsPlayer);
-        Stamp(thing, worker.Faction, worker, worker.Faction?.Name,SettlementName(worker.MapHeld), worker.Name?.ToStringFull ?? worker.LabelShort);
+        Stamp(thing, worker.Faction, worker, worker.Faction?.Name, SettlementName(worker.MapHeld), worker.Name?.ToStringFull ?? worker.LabelShort);
     }
 
     /// <summary>
@@ -70,7 +70,9 @@ public static partial class MakerRecords
     {
         var parent = map?.Parent;
         if (parent == null) return null;
-        if (parent is Settlement settlement && settlement.HasName) return settlement.Name;
-        return parent.Label;
+        return parent is Settlement settlement ? PlaceName(settlement) : parent.Label;
     }
+
+    /// <summary>A settlement's own name, or its label when it has none.</summary>
+    internal static string PlaceName(Settlement settlement) => settlement.HasName ? settlement.Name : settlement.Label;
 }

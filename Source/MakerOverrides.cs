@@ -77,7 +77,7 @@ public static partial class MakerRecords
         foreach (var r in overrides.ToArray())
         {
             try { r.Override(stamp); }
-            catch (Exception e) { Log.Error($"[Maker Record] A maker override threw an exception: {e}"); }
+            catch (Exception e) { Log.Error($"[Maker Record] A maker override threw an exception: {e}"); } // not translated
         }
     }
 }
