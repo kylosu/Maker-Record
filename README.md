@@ -10,7 +10,7 @@ On its own the mod only adds those lines to the info card. It is a library for o
 
 ## Installation
 
-Copy the mod folder into `RimWorld/Mods`. Requires Harmony. Supports RimWorld 1.6 and 1.7.
+Subscribe on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3850181130), or copy the mod folder into `RimWorld/Mods`. Requires Harmony. Supports RimWorld 1.6 and 1.7.
 
 ## For mod authors
 

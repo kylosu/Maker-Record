@@ -1,0 +1,1 @@
+0.1.0: First release. Weapons and apparel record who made them, where and for which faction, shown on the info card. Gear on generated pawns and trader stock is credited to the faction that generated it. Other mods can read and change the record through the API in the README.
