@@ -18,9 +18,9 @@
   <loadAfter>
     <li>brrainz.harmony</li>
   </loadAfter>
-  <description>Maker Record remembers who made each weapon and piece of apparel. When a colonist crafts one, the item keeps the maker's name, faction and settlement, and its info card shows them. Items made before the mod was added show "maker unknown".
+  <description>Maker Record is a library for other mods, such as Maker's Mark. On its own it changes no gameplay and only adds maker lines to the info card of weapons and apparel.
 
-This is a library for other mods, such as Maker's Mark. On its own it only adds the maker lines to the info card.
+It remembers who made each weapon and piece of apparel. When a colonist crafts one, the item keeps the maker's name, faction and settlement. Items made before the mod was added show "maker unknown".
 
 Requires Harmony.</description>
 </ModMetaData>
